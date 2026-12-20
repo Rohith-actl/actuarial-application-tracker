@@ -501,6 +501,28 @@
     text-decoration: none;
   }
   .company-link:hover { color: var(--accent); }
+  .fav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--text-dim);
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s, transform 0.15s;
+    flex-shrink: 0;
+  }
+  .fav-btn svg { fill: none; transition: fill 0.15s; }
+  .fav-btn:hover { color: #ef4444; transform: scale(1.15); }
+  .fav-btn.active { opacity: 1; color: #ef4444; }
+  .fav-btn.active svg { fill: #ef4444; }
+  tbody tr.company-row:hover .fav-btn,
+  .card:hover .fav-btn,
+  .fav-btn:focus-visible { opacity: 1; }
+  .m-fav-btn { opacity: 1; margin-left: 6px; vertical-align: -2px; }
+  @media (hover: none) { .fav-btn { opacity: 0.7; } .fav-btn.active { opacity: 1; } }
   .pre-penu-badge {
     display: inline-block;
     padding: 1px 6px;
@@ -3932,6 +3954,11 @@
       <option value="NSW / VIC">NSW / VIC</option>
       <option value="International">International</option>
     </select>
+
+    <select class="filter-select" id="favFilter" onchange="applyFilters()">
+      <option value="all">All Companies</option>
+      <option value="favs">♥ Favourites</option>
+    </select>
   </div>
 
   <div class="results-bar">
@@ -4250,6 +4277,7 @@ function getFiltered() {
   const interestF = document.getElementById('interestFilter').value;
   const typeF = document.getElementById('typeFilter').value;
   const locationF = document.getElementById('locationFilter').value;
+  const favF = document.getElementById('favFilter') ? document.getElementById('favFilter').value : 'all';
 
   return data.filter(c => {
     if (currentSector !== 'all') {
@@ -4280,6 +4308,7 @@ function getFiltered() {
         if (!c.prePenu) return false;
       }
     }
+    if (favF === 'favs' && !favs.has(c.id)) return false;
     if (locationF !== 'all') {
       const loc = c.location || '';
       // "NSW / VIC" filter: show exact match only
@@ -4480,6 +4509,7 @@ function renderTable(filtered) {
       <td>
         <div class="company-name">
           <span>${c.company}</span>
+          ${favBtnHtml(c.id)}
           <a href="${c.link && c.link !== '-' ? c.link : '#'}" target="_blank" class="company-link" onclick="${c.link && c.link !== '-' ? 'event.stopPropagation()' : 'event.preventDefault();event.stopPropagation()'}" title="Open careers page" style="${(!c.link || c.link === '-') ? 'opacity:0.3;cursor:default;' : ''}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </a>
@@ -4707,6 +4737,7 @@ function renderCards(filtered) {
       <div class="card-top">
         <div class="card-name">
           ${c.company}
+          ${favBtnHtml(c.id)}
           ${c.prePenu ? `<span class="pre-penu-badge">Pre-penu</span>` : ''}
           ${c.custom ? `<span class="custom-badge">custom</span>` : ''}
         </div>
@@ -4806,6 +4837,25 @@ function saveCustomCompanies() {
 
 const HIDDEN_KEY = 'mq_actuarial_hidden';
 
+// ── Favourites ──
+const FAVS_KEY = 'mq_actuarial_favs';
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem(FAVS_KEY) || '[]')); } catch(e) {}
+function saveFavs() {
+  try { localStorage.setItem(FAVS_KEY, JSON.stringify([...favs])); } catch(e) {}
+}
+function favBtnHtml(id, mobile) {
+  const on = favs.has(id);
+  return `<button type="button" class="fav-btn${on ? ' active' : ''}${mobile ? ' m-fav-btn' : ''}" title="${on ? 'Remove from favourites' : 'Add to favourites'}" aria-label="Toggle favourite" onclick="toggleFav(event,${id})">${'<svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>'}</button>`;
+}
+function toggleFav(e, id) {
+  e.stopPropagation();
+  e.preventDefault();
+  if (favs.has(id)) favs.delete(id); else favs.add(id);
+  saveFavs();
+  if (mIsMobile()) { mRender(); } else { applyFilters(); }
+}
+
 function loadHiddenCompanies() {
   try {
     const hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]');
@@ -4826,6 +4876,7 @@ function deleteCompany(id) {
   const c = data.find(x => x.id === id);
   if (!c) return;
   data = data.filter(x => x.id !== id);
+  if (favs.delete(id)) saveFavs();
   if (c.custom) {
     saveCustomCompanies();
   } else {
@@ -4856,7 +4907,9 @@ function resetAll() {
     localStorage.removeItem(EDITS_KEY);
     localStorage.removeItem(DATE_APPLIED_KEY);
     localStorage.removeItem(HIDDEN_KEY);
+    localStorage.removeItem(FAVS_KEY);
   } catch(e) {}
+  favs = new Set();
   // Rebuild data from scratch
   data = COMPANIES.map((c,i) => ({...c, id: i}));
   currentSector = 'all';
@@ -4867,6 +4920,7 @@ function resetAll() {
   document.getElementById('interestFilter').value = 'all';
   document.getElementById('typeFilter').value = 'all';
   document.getElementById('locationFilter').value = 'all';
+  if (document.getElementById('favFilter')) document.getElementById('favFilter').value = 'all';
   document.querySelectorAll('#sectorFilters .filter-btn').forEach((b,i) => b.classList.toggle('active', i===0));
   document.querySelectorAll('#mainTable thead th').forEach(th => th.classList.remove('sorted', 'asc', 'desc'));
   document.getElementById('unsortBtn').style.display = 'none';
@@ -6108,6 +6162,21 @@ document.addEventListener('selectstart', function(e) {
 
       <div class="changelog-entry">
         <div class="cl-header">
+          <span class="cl-icon">❤️</span>
+          <span class="cl-title">Favourites</span>
+          <span class="cl-tag new">New</span>
+        </div>
+        <div class="cl-desc">
+          <ul>
+            <li>Hover over any company name and click the heart to favourite it; favourited companies keep a filled red heart</li>
+            <li>New Favourites filter shows only the companies you have starred, on both desktop and mobile</li>
+            <li>Your favourites are saved on your device and cleared by Reset All</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="changelog-entry">
+        <div class="cl-header">
           <span class="cl-icon">📅</span>
           <span class="cl-title">Date Applied Tracking</span>
           <span class="cl-tag new">New</span>
@@ -6165,21 +6234,6 @@ document.addEventListener('selectstart', function(e) {
             <li>Dates and programme type use free-text input; Student Interest and Type use dropdowns; Intake uses an interactive dot-picker</li>
             <li>All edits save instantly to your browser, persist across sessions, are not public, and show a small blue dot on changed fields</li>
             <li>Works on both built-in and custom companies; all changes undone at once via the Reset All button on the top banner</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="changelog-entry">
-        <div class="cl-header">
-          <span class="cl-icon">➕</span>
-          <span class="cl-title">Custom Companies, Feedback &amp; Reset</span>
-          <span class="cl-tag new">New</span>
-        </div>
-        <div class="cl-desc">
-          <ul>
-            <li>Add any company not on the list via Add Company: name and sector required, all other fields optional; custom companies appear alongside built-in ones with full functionality</li>
-            <li>Feedback button and inline "Suggest an edit" link let you report bugs, flag outdated info, request features, or suggest companies; goes directly to the maker of this tracker</li>
-            <li>Reset All clears everything (statuses, custom companies, field edits) with a confirmation prompt listing exactly what will be removed</li>
           </ul>
         </div>
       </div>
@@ -6391,6 +6445,12 @@ function closeChangelog() {
           <option value="prepenu">Pre-penu</option>
         </select>
       </div>
+      <div class="m-select-wrap">
+        <select class="m-select" id="mFavSelect" onchange="mRender()">
+          <option value="all">All</option>
+          <option value="favs">♥ Favs</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -6462,6 +6522,7 @@ function mDeleteCompany() {
   if (!confirm('Remove this company from the tracker?\n\nYou can restore it using Reset All.')) return;
   // Remove from data
   data = data.filter(x => x.id !== idToDelete);
+  if (favs.delete(idToDelete)) saveFavs();
   // Persist
   if (c.custom) {
     saveCustomCompanies();
@@ -6546,6 +6607,7 @@ function mRender() {
   const locationV  = document.getElementById('mLocationSelect')?.value || 'all';
   const sortVal    = document.getElementById('mSortSelect')?.value || 'none';
   const typeVal    = document.getElementById('mTypeSelect')?.value || 'all';
+  const favVal     = document.getElementById('mFavSelect')?.value || 'all';
   const filter     = M_FILTERS[mFilterIdx];
 
   let filtered = data.filter(c => {
@@ -6566,7 +6628,7 @@ function mRender() {
       const loc = c.location || '';
       matchLocation = loc.includes(locationV);
     }
-    return matchQ && matchStatus && matchSector && matchType && matchLocation;
+    return matchQ && matchStatus && matchSector && matchType && matchLocation && (favVal !== 'favs' || favs.has(c.id));
   });
 
   // Sort
@@ -6609,7 +6671,7 @@ function mRender() {
         <div class="m-card-inner">
           <div class="m-card-left">
             <div class="m-card-sector">${c.sector}${c.location ? ` · ${c.location}` : ''}</div>
-            <div class="m-card-name">${c.company}</div>
+            <div class="m-card-name">${c.company}${favBtnHtml(c.id, true)}</div>
             <div class="m-card-middle">${typeBadge}${prePenuBadge}</div>
             <div class="m-card-bottom">
               <div class="m-card-dates">${c.dates || ''}</div>
@@ -6856,8 +6918,10 @@ function mResetAll() {
   localStorage.removeItem('mq_actuarial_edits');
   localStorage.removeItem(DATE_APPLIED_KEY);
   localStorage.removeItem(HIDDEN_KEY);
+  localStorage.removeItem(FAVS_KEY);
   // Re-init data from scratch using the desktop resetAll logic
   resetAll();
+  if (document.getElementById('mFavSelect')) document.getElementById('mFavSelect').value = 'all';
   mRender();
   mUpdatePipeline();
 }
