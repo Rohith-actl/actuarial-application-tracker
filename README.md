@@ -25,6 +25,7 @@ Every major actuarial employer in Australia, organised by sector. Each entry inc
 - Grad vs intern vs pre-penultimate availability
 - Pre-penultimate programme badges
 - Direct link to the careers page
+- Favourites short-list
 - Curated notes on the programme, culture, and what to expect
 
 ### ✅ Personal Application Tracker
