@@ -6561,7 +6561,7 @@ function mInit() {
     mUpdatePipeline();
     mInitHelpPulse();
     const isDark = !document.documentElement.classList.contains('light');
-    document.getElementById('mThemeBtn').textContent = isDark ? '🌙' : '☀️';
+    const _tb = document.getElementById('mThemeBtn'); if (_tb) _tb.textContent = isDark ? '🌙' : '☀️';
     return;
   }
 
@@ -6574,7 +6574,7 @@ function mInit() {
   mUpdatePipeline();
   mInitHelpPulse();
   const isDark = !document.documentElement.classList.contains('light');
-  document.getElementById('mThemeBtn').textContent = isDark ? '🌙' : '☀️';
+  const _tb2 = document.getElementById('mThemeBtn'); if (_tb2) _tb2.textContent = isDark ? '🌙' : '☀️';
 }
 
 function mobileAttemptEntry() {
@@ -7084,12 +7084,11 @@ function closeReminder() {
 
 function checkMonthlyReminder() {
   const now = new Date();
-  // Only fire on the 1st of the month
-  if (now.getDate() !== 1) return;
+  // Fire on the first open of each calendar month
   const stored = localStorage.getItem(REMINDER_KEY);
   if (stored) {
     const last = new Date(stored);
-    // Already shown this month on the 1st
+    // Already shown this month
     if (last.getFullYear() === now.getFullYear() && last.getMonth() === now.getMonth()) return;
   }
   // Mark as shown for this month then open after a short delay
@@ -7209,8 +7208,10 @@ function submitReview() {
   document.getElementById('reviewFooter').innerHTML = '<div></div><div class="modal-actions"><button class="btn-add" onclick="closeReview()">Done</button></div>';
 }
 
-document.getElementById('reviewModal').addEventListener('click', function(e) {
-  if (e.target === this) closeReview();
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('reviewModal').addEventListener('click', function(e) {
+    if (e.target === this) closeReview();
+  });
 });
 </script>
 
