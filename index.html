@@ -4175,6 +4175,27 @@
 </section>
 
 <script>
+// Storage fallback: if the browser blocks localStorage/sessionStorage (private mode, in-app browsers),
+// use in-memory storage so the app still works for this visit.
+(function() {
+  ['localStorage', 'sessionStorage'].forEach(function(name) {
+    var ok = true;
+    try { var st = window[name]; st.setItem('__t', '1'); st.removeItem('__t'); } catch (e) { ok = false; }
+    if (ok) return;
+    var mem = {};
+    var shim = {
+      getItem: function(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function(k, v) { mem[k] = String(v); },
+      removeItem: function(k) { delete mem[k]; },
+      clear: function() { mem = {}; },
+      key: function(i) { return Object.keys(mem)[i] || null; },
+      get length() { return Object.keys(mem).length; }
+    };
+    try { Object.defineProperty(window, name, { value: shim, configurable: true }); } catch (e) {}
+  });
+})();
+</script>
+<script>
 const COMPANIES = [
   // General
   { sector:"General", company:"IAG", dates:"Mar – Apr", program:"Actuarial / Analytics", interest:"High", intake:"Medium", type:"Grad", prePenu:"", link:"https://careers.iag.com.au", notes:"Largest general insurer in Australia; rotational graduate program allows exposure across GI actuarial teams; strong analytics focus.", location:"NSW", status:"" },
@@ -6035,7 +6056,9 @@ function unlockTracker() {
   overlay.classList.add('fade-out');
   setTimeout(() => { overlay.style.display = 'none'; }, 420);
   // Start screen size toast after entry
-  if (!sessionStorage.getItem('mq_screen_toast_dismissed')) {
+  let _toastDismissed = false;
+  try { _toastDismissed = !!sessionStorage.getItem('mq_screen_toast_dismissed'); } catch(e) {}
+  if (!_toastDismissed) {
     const toast = document.getElementById('screenToast');
     const bar   = document.getElementById('screenToastBar');
     if (toast && bar) {
@@ -6071,7 +6094,8 @@ function logOut() {
 }
 
 function checkAutoLogin() {
-  const theme = localStorage.getItem('mq_actuarial_theme');
+  let theme = null;
+  try { theme = localStorage.getItem('mq_actuarial_theme'); } catch(e) {}
   if (theme === 'light') document.documentElement.classList.add('light');
   // Skip entry entirely for returning users who already accepted T&C
   if (localStorage.getItem(TERMS_KEY) === '1') {
@@ -6103,8 +6127,8 @@ function attemptLogin() {
     return;
   }
 
-  localStorage.setItem(TERMS_KEY, '1');
-  sessionStorage.setItem(SESSION_KEY, '1');
+  try { localStorage.setItem(TERMS_KEY, '1'); } catch(e) {}
+  try { sessionStorage.setItem(SESSION_KEY, '1'); } catch(e) {}
   unlockTracker();
 }
 
@@ -6741,8 +6765,8 @@ function mobileAttemptEntry() {
     return;
   }
   err.textContent = '';
-  localStorage.setItem(TERMS_KEY, '1');
-  sessionStorage.setItem(SESSION_KEY, '1');
+  try { localStorage.setItem(TERMS_KEY, '1'); } catch(e) {}
+  try { sessionStorage.setItem(SESSION_KEY, '1'); } catch(e) {}
   document.getElementById('mobileEntry').classList.remove('show');
   mRender();
   mUpdatePipeline();
